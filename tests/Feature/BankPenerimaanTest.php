@@ -20,6 +20,7 @@ class BankPenerimaanTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_BANK]));
     }
 
     public function test_halaman_menampilkan_empty_state_saat_belum_ada_setoran(): void

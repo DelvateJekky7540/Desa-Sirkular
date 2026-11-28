@@ -142,8 +142,6 @@ class WargaSetoranController extends Controller
             return $pengguna->masyarakat()->first();
         }
 
-        return Masyarakat::query()
-            ->whereHas('user', fn ($query) => $query->where('username', 'siti'))
-            ->first();
+        return null;
     }
 }

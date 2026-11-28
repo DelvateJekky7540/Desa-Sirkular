@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BankSampah;
+use App\Models\JenisSampah;
+use App\Models\Masyarakat;
+use App\Models\Saldo;
 use App\Models\Setoran;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -38,17 +42,17 @@ class AdminDashboardController extends Controller
      */
     private function ringkasan(): array
     {
-        $baris = Setoran::query()
-            ->whereIn('status', [Setoran::STATUS_DITIMBANG, Setoran::STATUS_DIKONFIRMASI])
-            ->selectRaw('COALESCE(SUM(total_berat), 0) AS total_berat')
-            ->selectRaw('COALESCE(SUM(CASE WHEN status = \''.Setoran::STATUS_DIKONFIRMASI.'\' THEN total_berat ELSE 0 END), 0) AS berat_konfirmasi')
-            ->selectRaw('COALESCE(SUM(total_nilai), 0) AS total_nilai')
-            ->first();
-
         return [
-            'berat' => (float) $baris->total_berat,
-            'beratKonfirmasi' => (float) $baris->berat_konfirmasi,
-            'nilai' => (float) $baris->total_nilai,
+            'totalMasyarakat' => Masyarakat::query()->count(),
+            'totalBank' => BankSampah::query()->count(),
+            'totalJenisAktif' => JenisSampah::query()->aktif()->count(),
+            'totalSetoran' => Setoran::query()->count(),
+            'setoranMenunggu' => Setoran::query()->where('status', Setoran::STATUS_MENUNGGU)->count(),
+            'setoranDikonfirmasi' => Setoran::query()->where('status', Setoran::STATUS_DIKONFIRMASI)->count(),
+            'berat' => (float) Setoran::query()->sum('total_berat'),
+            'beratKonfirmasi' => (float) Setoran::query()->where('status', Setoran::STATUS_DIKONFIRMASI)->sum('total_berat'),
+            'nilai' => (float) Setoran::query()->sum('total_nilai'),
+            'saldoMasyarakat' => (float) Saldo::query()->sum('jumlah_saldo'),
         ];
     }
 

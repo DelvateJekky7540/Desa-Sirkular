@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Setoran;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -45,6 +46,13 @@ class TrackingController extends Controller
 
         if ($setoran === null) {
             return response()->view('tracking.tidak-ditemukan', ['kode' => $kode], 404);
+        }
+
+        $pengguna = auth()->user();
+        if ($pengguna instanceof User
+            && $pengguna->role === User::ROLE_MASYARAKAT
+            && $setoran->masyarakat_id !== $pengguna->masyarakat?->id) {
+            abort(404);
         }
 
         return view('tracking.show', ['setoran' => $setoran]);

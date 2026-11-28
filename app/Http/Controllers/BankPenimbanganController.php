@@ -41,6 +41,8 @@ class BankPenimbanganController extends Controller
             $antreanError = 'Antrean penimbangan gagal dimuat. Coba muat ulang halaman.';
         }
 
+        $antrean = collect($antrean);
+
         return view('bank.penimbangan', [
             'bankAktif' => $bankAktif,
             'antrean' => $antrean,
@@ -78,21 +80,16 @@ class BankPenimbanganController extends Controller
 
         $request->merge([
             'berat' => Angka::parseDesimal($request->input('berat')),
-            'harga_per_kg' => Angka::parseDesimal($request->input('harga_per_kg'), true),
         ]);
 
         try {
             $data = $request->validate([
                 'berat' => ['required', 'numeric', 'min:0.1', 'max:5000'],
-                'harga_per_kg' => ['required', 'numeric', 'min:0', 'max:1000000'],
             ], [
                 'berat.required' => 'Berat aktual belum diisi. Isi dulu sebelum menyimpan.',
                 'berat.numeric' => 'Berat aktual harus berupa angka, contoh 12,5.',
                 'berat.min' => 'Berat minimal 0,1 kg.',
                 'berat.max' => 'Berat maksimal 5.000 kg per setoran.',
-                'harga_per_kg.required' => 'Harga per kilogram belum diisi.',
-                'harga_per_kg.numeric' => 'Harga harus berupa angka, contoh 4500.',
-                'harga_per_kg.max' => 'Harga per kilogram di luar batas wajar.',
             ]);
         } catch (ValidationException $exception) {
             $request->session()->flash('penimbangan_id', $setoran->id);
@@ -101,19 +98,28 @@ class BankPenimbanganController extends Controller
         }
 
         $berat = (float) $data['berat'];
-        $harga = (float) $data['harga_per_kg'];
+        $harga = (float) $detail->jenisSampah->harga_per_kg;
         $subtotal = round($berat * $harga, 2);
 
         DB::transaction(function () use ($setoran, $detail, $berat, $harga, $subtotal) {
-            $detail->update([
+            $setoranTerkunci = Setoran::query()->whereKey($setoran->id)->lockForUpdate()->firstOrFail();
+
+            if ($setoranTerkunci->status !== Setoran::STATUS_MENUNGGU) {
+                throw ValidationException::withMessages([
+                    'berat' => 'Setoran ini sudah diproses oleh pengguna lain.',
+                ]);
+            }
+
+            $detailTerkunci = $setoranTerkunci->detailSampah()->whereKey($detail->id)->lockForUpdate()->firstOrFail();
+            $detailTerkunci->update([
                 'berat' => $berat,
                 'harga_per_kg' => $harga,
                 'subtotal' => $subtotal,
             ]);
 
-            $setoran->update([
-                'total_berat' => $setoran->detailSampah()->sum('berat'),
-                'total_nilai' => $setoran->detailSampah()->sum('subtotal'),
+            $setoranTerkunci->update([
+                'total_berat' => $setoranTerkunci->detailSampah()->sum('berat'),
+                'total_nilai' => $setoranTerkunci->detailSampah()->sum('subtotal'),
                 'status' => Setoran::STATUS_DITIMBANG,
             ]);
         });

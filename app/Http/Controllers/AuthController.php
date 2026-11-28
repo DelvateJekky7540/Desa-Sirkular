@@ -2,27 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Masyarakat;
+use App\Models\Saldo;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    /**
-     * Peran demo yang boleh dipakai lewat tombol masuk cepat,
-     * dari slug di URL ke kode role di database.
-     *
-     * @var array<string, string>
-     */
-    private const SLUG_KE_ROLE = [
-        'admin' => User::ROLE_ADMIN,
-        'bank' => User::ROLE_BANK,
-        'warga' => User::ROLE_MASYARAKAT,
-        'mitra' => User::ROLE_MITRA,
-    ];
-
     public function form(Request $request): View
     {
         return view('auth.login');
@@ -50,21 +40,71 @@ class AuthController extends Controller
         return redirect()->intended($this->tujuanDashboard($request->user()));
     }
 
+    public function register(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:100'],
+            'username' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
+            'email' => ['required', 'email', 'max:100', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'no_hp' => ['nullable', 'string', 'max:20'],
+            'alamat' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        DB::transaction(function () use ($data) {
+            $user = User::query()->create([
+                'nama' => $data['nama'],
+                'username' => $data['username'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'role' => User::ROLE_MASYARAKAT,
+                'no_hp' => $data['no_hp'] ?? null,
+                'alamat' => $data['alamat'] ?? null,
+            ]);
+
+            $masyarakat = Masyarakat::query()->create([
+                'user_id' => $user->id,
+                'kode_nasabah' => $this->kodeNasabahBaru(),
+            ]);
+
+            Saldo::query()->create([
+                'masyarakat_id' => $masyarakat->id,
+                'jumlah_saldo' => 0,
+            ]);
+        });
+
+        return redirect()->route('login')->with('status', 'Pendaftaran berhasil. Silakan masuk.');
+    }
+
     public function demo(Request $request, string $peran): RedirectResponse
     {
-        $role = self::SLUG_KE_ROLE[$peran] ?? null;
+        abort_if(app()->environment('production'), 404);
+
+        $role = match ($peran) {
+            'admin' => User::ROLE_ADMIN,
+            'bank' => User::ROLE_BANK,
+            'warga' => User::ROLE_MASYARAKAT,
+            'mitra' => User::ROLE_MITRA,
+            default => null,
+        };
         abort_unless($role !== null, 404);
 
         $user = User::query()->where('role', $role)->orderBy('id')->first();
-
         if ($user === null) {
-            return back()->withErrors(['demo' => 'Akun demo '.$peran.' belum ada. Jalankan php artisan db:seed dulu.']);
+            return back()->withErrors(['demo' => 'Akun demo '.$peran.' belum tersedia pada lingkungan uji.']);
         }
 
         Auth::login($user);
         $request->session()->regenerate();
 
         return redirect()->intended($this->tujuanDashboard($user));
+    }
+
+    private function kodeNasabahBaru(): string
+    {
+        $urutan = Masyarakat::query()->count() + 1;
+
+        return 'NS-'.str_pad((string) $urutan, 3, '0', STR_PAD_LEFT);
     }
 
     public function logout(Request $request): RedirectResponse

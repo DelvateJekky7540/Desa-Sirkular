@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\BankSampah;
 use App\Models\JenisSampah;
+use App\Models\Masyarakat;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -16,6 +18,13 @@ class WargaEstimasiTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+
+        $actor = User::factory()->create(['role' => User::ROLE_MASYARAKAT]);
+        Masyarakat::query()->create([
+            'user_id' => $actor->id,
+            'kode_nasabah' => 'NS-ACTOR',
+        ]);
+        $this->actingAs($actor);
     }
 
     public function test_halaman_estimasi_menampilkan_harga_dari_database(): void

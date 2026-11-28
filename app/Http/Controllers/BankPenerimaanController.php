@@ -67,14 +67,12 @@ class BankPenerimaanController extends Controller
 
         $request->merge([
             'berat' => $this->angkaDesimal($request->input('berat')),
-            'harga_per_kg' => $this->angkaDesimal($request->input('harga_per_kg'), true),
         ]);
 
         $data = $request->validate([
             'masyarakat_id' => ['required', 'integer', Rule::exists('masyarakat', 'id')],
             'jenis_sampah_id' => ['required', 'integer', Rule::exists('jenis_sampah', 'id')->where('status', JenisSampah::STATUS_AKTIF)],
             'berat' => ['required', 'numeric', 'min:0.1', 'max:5000'],
-            'harga_per_kg' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'catatan' => ['nullable', 'string', 'max:500'],
         ], [
             'masyarakat_id.required' => 'Pilih warga yang menyetor sampah.',
@@ -85,14 +83,12 @@ class BankPenerimaanController extends Controller
             'berat.numeric' => 'Berat harus berupa angka, contoh 12,5.',
             'berat.min' => 'Berat minimal 0,1 kg.',
             'berat.max' => 'Berat maksimal 5.000 kg per setoran.',
-            'harga_per_kg.required' => 'Harga per kilogram belum diisi.',
-            'harga_per_kg.numeric' => 'Harga harus berupa angka, contoh 4500.',
-            'harga_per_kg.max' => 'Harga per kilogram di luar batas wajar.',
             'catatan.max' => 'Catatan maksimal 500 karakter.',
         ]);
 
         $berat = (float) $data['berat'];
-        $harga = (float) $data['harga_per_kg'];
+        $jenis = JenisSampah::query()->aktif()->findOrFail($data['jenis_sampah_id']);
+        $harga = (float) $jenis->harga_per_kg;
         $subtotal = round($berat * $harga, 2);
 
         $setoran = DB::transaction(function () use ($bankAktif, $data, $berat, $harga, $subtotal) {

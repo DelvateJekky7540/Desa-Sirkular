@@ -20,13 +20,20 @@ class WargaSetoranTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+
+        $actor = User::factory()->create([
+            'nama' => 'Bu Siti Rahayu',
+            'role' => User::ROLE_MASYARAKAT,
+        ]);
+        $this->actingAs($actor);
     }
 
     public function test_halaman_pengajuan_menampilkan_form_dari_database(): void
     {
         $this->buatBank();
         $this->buatJenis();
-        $this->buatWarga();
+        $warga = $this->buatWarga();
+        $this->actingAs($warga->user);
 
         $this->get(route('warga.setor'))
             ->assertOk()
@@ -55,7 +62,8 @@ class WargaSetoranTest extends TestCase
     public function test_jenis_sampah_nonaktif_tidak_tampil_dan_harga_dianggap_kosong(): void
     {
         $this->buatBank();
-        $this->buatWarga();
+        $warga = $this->buatWarga();
+        $this->actingAs($warga->user);
         $this->buatJenis('Kardus', 2500, JenisSampah::STATUS_NONAKTIF);
 
         $this->get(route('warga.setor'))
@@ -71,7 +79,7 @@ class WargaSetoranTest extends TestCase
         $jenis = $this->buatJenis();
         $bank = $this->buatBank();
 
-        $response = $this->post(route('warga.setor.store'), [
+        $response = $this->actingAs($warga->user)->post(route('warga.setor.store'), [
             'jenis_sampah_id' => $jenis->id,
             'berat' => '12,5',
             'harga_per_kg' => '1',
@@ -127,7 +135,8 @@ class WargaSetoranTest extends TestCase
     public function test_isian_tidak_valid_ditolak_dengan_pesan_indonesia(): void
     {
         $this->buatBank();
-        $this->buatWarga();
+        $warga = $this->buatWarga();
+        $this->actingAs($warga->user);
         $this->buatJenis();
 
         $this->from(route('warga.setor'))
@@ -157,7 +166,8 @@ class WargaSetoranTest extends TestCase
     public function test_berat_di_atas_500_kg_ditolak(): void
     {
         $this->buatBank();
-        $this->buatWarga();
+        $warga = $this->buatWarga();
+        $this->actingAs($warga->user);
         $jenis = $this->buatJenis();
 
         $this->from(route('warga.setor'))

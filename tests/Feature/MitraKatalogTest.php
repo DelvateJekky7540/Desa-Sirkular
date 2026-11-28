@@ -19,6 +19,7 @@ class MitraKatalogTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_MITRA]));
     }
 
     public function test_katalog_hanya_menampilkan_setoran_berstatus_ditimbang_dan_mengagregasi_berat(): void

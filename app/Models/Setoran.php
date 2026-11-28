@@ -110,21 +110,36 @@ class Setoran extends Model
      */
     public function konfirmasi(): bool
     {
-        if ($this->status !== self::STATUS_DITIMBANG || $this->mutasiSaldo()->exists()) {
-            return false;
-        }
-
         return DB::transaction(function (): bool {
-            $this->forceFill(['status' => self::STATUS_DIKONFIRMASI])->save();
+            $setoran = static::query()->whereKey($this->getKey())->lockForUpdate()->first();
 
-            $saldo = $this->masyarakat->saldo()->firstOrCreate([], ['jumlah_saldo' => 0]);
-            $saldo->increment('jumlah_saldo', (float) $this->total_nilai);
+            if ($setoran === null
+                || $setoran->status !== self::STATUS_DITIMBANG
+                || $setoran->mutasiSaldo()->exists()) {
+                return false;
+            }
 
-            $this->mutasiSaldo()->create([
+            $setoran->forceFill(['status' => self::STATUS_DIKONFIRMASI])->save();
+
+            $saldo = Saldo::query()
+                ->where('masyarakat_id', $setoran->masyarakat_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($saldo === null) {
+                $saldo = Saldo::query()->create([
+                    'masyarakat_id' => $setoran->masyarakat_id,
+                    'jumlah_saldo' => 0,
+                ]);
+            }
+
+            $saldo->increment('jumlah_saldo', (float) $setoran->total_nilai);
+
+            $setoran->mutasiSaldo()->create([
                 'saldo_id' => $saldo->id,
                 'tipe' => MutasiSaldo::TIPE_MASUK,
-                'nominal' => $this->total_nilai,
-                'keterangan' => 'Setoran '.$this->kode_setoran.' dikonfirmasi',
+                'nominal' => $setoran->total_nilai,
+                'keterangan' => 'Setoran '.$setoran->kode_setoran.' dikonfirmasi',
             ]);
 
             return true;
